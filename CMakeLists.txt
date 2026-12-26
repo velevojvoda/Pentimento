@@ -11,7 +11,8 @@ add_executable(pentimento
     src/csv.cpp
     src/image.cpp
     src/clip.cpp 
-    src/embed.cpp)
+    src/embed.cpp
+    src/dataset.cpp "src/train.cpp")
 
 target_include_directories(pentimento PRIVATE src)
 target_include_directories(pentimento SYSTEM PRIVATE

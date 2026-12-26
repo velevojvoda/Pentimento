@@ -1,0 +1,32 @@
+{
+  "image_size": 224,
+  "mean": [0.481455, 0.457828, 0.408211],
+  "std": [0.26863, 0.261303, 0.275777],
+  "normalize_embedding": true,
+  "dim": 512,
+  "classes": [
+    "Abstract_Expressionism",
+    "Art_Nouveau",
+    "Baroque",
+    "Color_Field_Painting",
+    "Contemporary_Realism",
+    "Cubism",
+    "Early_Renaissance",
+    "Expressionism",
+    "Fauvism",
+    "High_Renaissance",
+    "Impressionism",
+    "Mannerism_Late_Renaissance",
+    "Minimalism",
+    "Naive_Art_Primitivism",
+    "New_Realism",
+    "Northern_Renaissance",
+    "Pop_Art",
+    "Post_Impressionism",
+    "Realism",
+    "Rococo",
+    "Romanticism",
+    "Symbolism",
+    "Ukiyo_e"
+  ]
+}

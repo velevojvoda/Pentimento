@@ -5,14 +5,18 @@
 #include <numeric>
 #include <string>
 #include <vector>
-
-#include <onnxruntime_cxx_api.h>
-
-#include "image.hpp"
 #include <chrono>
 #include <cmath>
+#include <onnxruntime_cxx_api.h>
+#include <array>
+#include <iomanip>
+#include "train.hpp"
+
+#include "image.hpp"
 #include "clip.hpp"
 #include "embed.hpp"
+#include "dataset.hpp"
+
 
 namespace {
 #ifdef _WIN32
@@ -150,6 +154,73 @@ int cmd_embed(int argc, char** argv) {
 	}
 }
 
+int cmd_data(const char* csv_path, const char* cache_path) {
+	pentimento::Dataset ds;
+	if(!pentimento::load_dataset(csv_path, cache_path, ds)) {
+		return 1;
+	}
+	
+	std::cout << ds.rows << " rows, " << ds.dim << " dims, "
+		<< ds.classes.size() << " classes\n"
+		<< "train " << ds.count(pentimento::kTrain)
+		<< " val " << ds.count(pentimento::kVal)
+		<< " test " << ds.count(pentimento::kTest) << "\n\n";
+
+	std::vector<std::array<int, 3>> counts(ds.classes.size(), {0, 0, 0});
+	for (std::size_t i = 0; i < ds.rows; ++i) {
+		counts[ds.labels[i]][ds.splits[i]]++; 
+	}
+
+	std::vector<std::size_t> order(ds.classes.size());
+	for (std::size_t i = 0; i < order.size(); ++i) order[i] = i;
+	std::sort(order.begin(), order.end(), [&](std::size_t a, std::size_t b) {
+		const auto& x = counts[a];
+		const auto& y = counts[b];
+		return x[0] + x[1] + x[2] > y[0] + y[1] + y[2];
+		});
+
+	std::cout << std::left << std::setw(30) << "class" << std::right
+		<< std::setw(8) << "total" << std::setw(8) << "train"
+		<< std::setw(7) << "val" << std::setw(7) << "test" << "\n";
+	for (const std::size_t i : order) {
+		const auto& c = counts[i];
+		std::cout << std::left << std::setw(30) << ds.classes[i] << std::right
+			<< std::setw(8) << c[0] + c[1] + c[2] << std::setw(8) << c[0]
+			<< std::setw(7) << c[1] << std::setw(7) << c[2] << "\n";
+	}
+	return 0;
+}
+
+int cmd_train(int argc, char** argv) {
+	pentimento::TrainConfig cfg;
+	cfg.csv_path = argv[2];
+	cfg.cache_path = argv[3];
+
+	try {
+		for (int i = 4; i + 1 < argc; i += 2) {
+			const std::string key = argv[i];
+			const std::string value = argv[i + 1];
+
+			if (key == "--out") cfg.out_dir = value;
+			else if (key == "--epochs") cfg.epochs = std::stoi(value);
+			else if (key == "--batch") cfg.batch_size = std::stoi(value);
+			else if (key == "--lr") cfg.learning_rate = std::stof(value);
+			else if (key == "--wd") cfg.weight_decay = std::stof(value);
+			else if (key == "--balance") cfg.balance_classes = (value != "0");
+			else {
+				std::cerr << "unknown option: " << key << "\n";
+				return 1;
+			}
+		}
+	}
+	catch (const std::exception& e) {
+		std::cerr << "bad option value: " << e.what() << "\n";
+		return 1;
+	}
+
+	return pentimento::run_train(cfg);
+}
+
 int main(int argc, char** argv) {
 	const std::string cmd = argc > 1 ? argv[1] : "";
 
@@ -157,9 +228,16 @@ int main(int argc, char** argv) {
 	if (cmd == "imgstat" && argc == 3) return cmd_imgstat(argv[2]);
 	if (cmd == "embed1" && argc == 4) return cmd_embed1(argv[2], argv[3]);
 	if (cmd == "embed" && argc >= 5) return cmd_embed(argc, argv);
+	if (cmd == "data" && argc == 4) return cmd_data(argv[2], argv[3]);
+	if (cmd == "train" && argc >= 4) return cmd_train(argc, argv);
 
 	std::cerr << "usage:\n"
 		<< "  pentimento inspect <model.onnx>\n"
-		<< "  pentimento imgstat <image>\n";
+		<< "  pentimento imgstat <image>\n"
+		<< "  pentimento embed1 <model.onnx> <image>\n"
+		<< "  pentimento embed <model.onnx> <data_dir> <out.bin> [batch] [threads]\n"
+		<< "  pentimento data <csv> <cache.bin>\n"
+		<< "  pentimento train <csv> <cache.bin> [--out dir] [--epochs n] "
+		"[--batch n] [--lr f] [--wd f] [--balance 0|1]\n";
 	return 1;
 }
